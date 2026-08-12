@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DESTINATIONS — Performance Analyser</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f0eb;
+    --surface: #ffffff;
+    --surface2: #fdf8f3;
+    --border: #e0d5c8;
+    --accent: #e07b39;
+    --accent2: #c0436b;
+    --accent3: #2a9d8f;
+    --text: #2d2416;
+    --text-muted: #8a7260;
+    --gold: #e8a820;
+    --silver: #8a97a8;
+    --bronze: #c07040;
+    --correct: #2a9d6b;
+    --wrong: #c0436b;
+    --shadow: rgba(45,36,22,0.08);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(circle, rgba(0,0,0,0.05) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  .app-header {
+    position: relative;
+    z-index: 10;
+    background: var(--text);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .header-brand { display: flex; flex-direction: column; }
+
+  .header-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 2px;
+  }
+
+  .header-title {
+    font-family: 'Bebas Neue', cursive;
+    font-size: 32px;
+    letter-spacing: 0.06em;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .header-title span { color: var(--accent); }
+
+  .header-actions { display: flex; gap: 10px; align-items: center; }
+
+  .btn-upload {
+    padding: 10px 20px;
+    border-radius: 8px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Bebas Neue', cursive;
+    font-size: 17px;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn-upload:hover { background: #cf6520; transform: translateY(-1px); }
+
+  .btn-clear {
+    padding: 10px 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: transparent;
+    color: rgba(255,255,255,0.6);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-clear:hover { border-color: var(--wrong); color: var(--wrong); }
+
+  .file-count-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+  }
+
+  /* ── EMPTY STATE ── */
+  #empty-state {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: calc(100vh - 76px);
+    padding: 40px 20px;
+    text-align: center;
+  }
+
+  .empty-icon { font-size: 56px; margin-bottom: 20px; opacity: 0.5; }
+
+  .empty-title {
+    font-family: 'Bebas Neue';
+    font-size: 32px;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .empty-desc { font-size: 15px; color: var(--text-muted); max-width: 380px; line-height: 1.6; margin-bottom: 28px; }
+
+  .drop-zone {
+    width: 100%;
+    max-width: 480px;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 40px 24px;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(224,123,57,0.04);
+  }
+  .drop-zone .dz-icon { font-size: 32px; margin-bottom: 10px; }
+  .drop-zone .dz-text { font-size: 14px; color: var(--text-muted); }
+  .drop-zone .dz-text strong { color: var(--accent); }
+
+  /* ── MAIN CONTENT ── */
+  #main-content {
+    position: relative; z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 24px 60px;
+    display: none;
+  }
+
+  /* ── GROUP STATS ── */
+  .section-title {
+    font-family: 'Bebas Neue';
+    font-size: 22px;
+    letter-spacing: 0.1em;
+    color: var(--text);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .stat-card.c-orange::before { background: var(--accent); }
+  .stat-card.c-teal::before   { background: var(--accent3); }
+  .stat-card.c-pink::before   { background: var(--accent2); }
+  .stat-card.c-gold::before   { background: var(--gold); }
+  .stat-card.c-green::before  { background: var(--correct); }
+
+  .stat-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+  .stat-value { font-family: 'Bebas Neue'; font-size: 34px; line-height: 1; color: var(--text); }
+  .stat-sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* ── PODIUM ── */
+  .podium-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 32px;
+  }
+
+  .podium-slot { flex: 1; max-width: 200px; text-align: center; }
+
+  .podium-block {
+    border-radius: 10px 10px 0 0;
+    padding: 16px 12px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative;
+  }
+
+  .podium-block.p1 { height: 170px; background: linear-gradient(180deg,rgba(232,168,32,0.18),rgba(232,168,32,0.06)); border: 1px solid rgba(232,168,32,0.4); border-bottom: none; }
+  .podium-block.p2 { height: 130px; background: linear-gradient(180deg,rgba(138,151,168,0.18),rgba(138,151,168,0.06)); border: 1px solid rgba(138,151,168,0.3); border-bottom: none; }
+  .podium-block.p3 { height: 100px; background: linear-gradient(180deg,rgba(192,112,64,0.18),rgba(192,112,64,0.06)); border: 1px solid rgba(192,112,64,0.3); border-bottom: none; }
+
+  .podium-medal { font-size: 26px; margin-bottom: 6px; }
+  .podium-name  { font-family: 'Bebas Neue'; font-size: 17px; color: var(--text); line-height: 1.1; }
+  .podium-score { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .podium-session { font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+
+  .podium-base {
+    height: 10px;
+    border-radius: 0 0 6px 6px;
+  }
+  .podium-base.p1 { background: rgba(232,168,32,0.4); }
+  .podium-base.p2 { background: rgba(138,151,168,0.35); }
+  .podium-base.p3 { background: rgba(192,112,64,0.35); }
+
+  /* ── LEADERBOARD TABLE ── */
+  .table-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 32px;
+  }
+
+  .leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .leaderboard-table thead tr {
+    background: var(--surface2);
+  }
+
+  .leaderboard-table th {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 12px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .leaderboard-table th.right { text-align: right; }
+
+  .leaderboard-table tbody tr {
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .leaderboard-table tbody tr:last-child { border-bottom: none; }
+  .leaderboard-table tbody tr:hover { background: rgba(224,123,57,0.04); }
+
+  .leaderboard-table td {
+    padding: 13px 16px;
+    font-size: 14px;
+    vertical-align: middle;
+  }
+
+  .leaderboard-table td.right { text-align: right; }
+
+  .rank-cell {
+    font-family: 'Bebas Neue';
+    font-size: 20px;
+    width: 48px;
+    color: var(--text-muted);
+  }
+
+  .rank-cell.gold   { color: var(--gold); }
+  .rank-cell.silver { color: var(--silver); }
+  .rank-cell.bronze { color: var(--bronze); }
+
+  .player-name-cell { font-weight: 500; }
+  .session-cell { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); }
+  .score-cell   { font-family: 'Bebas Neue'; font-size: 22px; color: var(--accent); }
+  .correct-cell { color: var(--correct); font-weight: 500; }
+  .mistake-cell { color: var(--wrong); font-weight: 500; }
+  .time-cell    { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text-muted); }
+
+  .accuracy-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .accuracy-bar-bg {
+    flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; min-width: 60px;
+  }
+  .accuracy-bar-fill { height: 100%; border-radius: 3px; background: var(--correct); transition: width 0.6s ease; }
+  .accuracy-label { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-muted); min-width: 32px; text-align: right; }
+
+  .hint-pill {
+    display: inline-block;
+    background: rgba(224,123,57,0.12);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  .click-hint {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+
+  /* ── MODAL ── */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(45,36,22,0.5);
+    backdrop-filter: blur(4px);
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+
+  .modal-backdrop.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    width: 100%;
+    max-width: 680px;
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translateY(16px);
+    transition: transform 0.25s;
+  }
+
+  .modal-backdrop.open .modal { transform: translateY(0); }
+
+  .modal-header {
+    padding: 22px 24px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .modal-header-info { flex: 1; }
+
+  .modal-player-name {
+    font-family: 'Bebas Neue';
+    font-size: 28px;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .modal-meta {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .meta-chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .meta-chip.score { border-color: rgba(224,123,57,0.4); color: var(--accent); }
+  .meta-chip.correct { border-color: rgba(42,157,107,0.4); color: var(--correct); }
+  .meta-chip.mistakes { border-color: rgba(192,67,107,0.4); color: var(--wrong); }
+
+  .modal-close {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--text-muted);
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .modal-close:hover { color: var(--text); border-color: var(--text-muted); }
+
+  .modal-body { overflow-y: auto; padding: 20px 24px 28px; flex: 1; }
+
+  .modal-section-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 20px 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .modal-section-title:first-child { margin-top: 0; }
+
+  .no-mistakes {
+    text-align: center;
+    padding: 32px 0;
+    color: var(--correct);
+    font-size: 15px;
+  }
+  .no-mistakes .nm-icon { font-size: 36px; margin-bottom: 8px; }
+
+  /* Mistake card */
+  .mistake-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .mistake-card.outcome-skipped { border-left: 3px solid var(--text-muted); }
+  .mistake-card.outcome-correct_after_mistakes { border-left: 3px solid var(--wrong); }
+
+  .mistake-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .mistake-word {
+    font-family: 'Bebas Neue';
+    font-size: 20px;
+    letter-spacing: 0.06em;
+    color: var(--text);
+  }
+
+  .mistake-wc {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent3);
+    background: rgba(42,157,143,0.08);
+    border: 1px solid rgba(42,157,143,0.2);
+    border-radius: 4px;
+    padding: 2px 7px;
+  }
+
+  .outcome-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .outcome-tag.skipped { background: rgba(138,114,96,0.12); color: var(--text-muted); }
+  .outcome-tag.mistakes { background: rgba(192,67,107,0.1); color: var(--wrong); }
+
+  .mistake-definition {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.6;
+    margin-bottom: 8px;
+    font-style: italic;
+  }
+
+  .mistake-sentence {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--text);
+    background: var(--surface2);
+    padding: 8px 12px;
+    border-radius: 6px;
+    border-left: 3px solid var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .mistake-answer-reveal {
+    font-size: 13px;
+    color: var(--correct);
+    font-weight: 500;
+  }
+
+  .wrong-guesses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .wrong-guess-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(192,67,107,0.08);
+    color: var(--wrong);
+    border: 1px solid rgba(192,67,107,0.2);
+  }
+
+  /* ── MOST MISSED WORDS SECTION ── */
+  .missed-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+
+  .missed-word-tag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .missed-word-tag:hover { border-color: var(--wrong); background: rgba(192,67,107,0.04); }
+  .missed-word-tag .mw-word { font-weight: 500; }
+  .missed-word-tag .mw-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: #fff;
+    background: var(--wrong);
+    border-radius: 3px;
+    padding: 1px 5px;
+    min-width: 18px;
+    text-align: center;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 640px) {
+    .podium-row { gap: 6px; }
+    .podium-name { font-size: 13px; }
+    .leaderboard-table td, .leaderboard-table th { padding: 10px 10px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="app-header">
+  <div class="header-brand">
+    <div class="header-eyebrow">✈ Teacher Dashboard</div>
+    <div class="header-title">DESTINATIONS <span>·</span> Performance Analyser</div>
+  </div>
+  <div class="header-actions">
+    <span class="file-count-badge" id="file-count-badge"></span>
+    <button class="btn-clear" id="btn-clear" onclick="clearAll()" style="display:none">✕ Clear All</button>
+    <button class="btn-upload" onclick="document.getElementById('file-input').click()">⬆ Upload Reports</button>
+    <input type="file" id="file-input" accept=".json" multiple style="display:none" onchange="handleFiles(event)">
+  </div>
+</header>
+
+<!-- EMPTY STATE -->
+<div id="empty-state">
+  <div class="empty-icon">📊</div>
+  <div class="empty-title">No Reports Loaded</div>
+  <div class="empty-desc">Upload one or more student performance JSON files exported from the Destinations Vocabulary Challenge app.</div>
+  <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <div class="dz-icon">📂</div>
+    <div class="dz-text">Click to upload or <strong>drag &amp; drop</strong> JSON files here<br><small style="opacity:0.7">Multiple files supported — one per student session</small></div>
+  </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div id="main-content">
+
+  <!-- Group Stats -->
+  <div class="section-title">Group Statistics</div>
+  <div class="stats-grid" id="stats-grid"></div>
+
+  <!-- Podium -->
+  <div class="section-title">Podium</div>
+  <div class="podium-row" id="podium-row"></div>
+
+  <!-- Leaderboard -->
+  <div class="section-title">Leaderboard</div>
+  <div class="click-hint">↗ Click any row to view the student's mistakes in detail</div>
+  <div class="table-wrapper">
+    <table class="leaderboard-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Student</th>
+          <th>Session</th>
+          <th class="right">Score</th>
+          <th class="right">Correct</th>
+          <th>Accuracy</th>
+          <th class="right">Mistakes</th>
+          <th class="right">Hints</th>
+          <th class="right">Time</th>
+        </tr>
+      </thead>
+      <tbody id="leaderboard-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Most Missed Words -->
+  <div class="section-title" id="missed-title" style="display:none">Most Missed Words</div>
+  <div class="missed-grid" id="missed-grid"></div>
+
+</div>
+
+<!-- STUDENT DETAIL MODAL -->
+<div class="modal-backdrop" id="modal-backdrop" onclick="closeModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div class="modal-header-info">
+        <div class="modal-player-name" id="modal-player-name"></div>
+        <div class="modal-meta" id="modal-meta"></div>
+      </div>
+      <button class="modal-close" onclick="closeModalDirect()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════ DATA
+let sessions = [];   // parsed performance JSON objects
+
+// ══════════════════════════════════════════ FILE HANDLING
+function handleFiles(event) {
+  const files = Array.from(event.target.files);
+  loadFiles(files);
+  event.target.value = '';
+}
+
+function loadFiles(files) {
+  let loaded = 0;
+  files.forEach(file => {
+    if (!file.name.endsWith('.json')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (!data.meta || !data.players || !data.questions) throw new Error('Invalid format');
+        // Avoid exact duplicates (same filename re-uploaded)
+        const key = file.name + '_' + data.meta.exportedAt;
+        if (!sessions.find(s => s._key === key)) {
+          data._key = key;
+          data._filename = file.name;
+          sessions.push(data);
+        }
+        loaded++;
+        if (loaded === files.length) render();
+      } catch(err) {
+        console.warn('Skipped invalid file:', file.name, err);
+      }
+    };
+    reader.readAsText(file);
+  });
+}
+
+// Drag and drop
+const dropZone = document.getElementById('drop-zone');
+document.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) dropZone.classList.remove('drag-over'); });
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  loadFiles(Array.from(e.dataTransfer.files));
+});
+
+function clearAll() {
+  sessions = [];
+  render();
+}
+
+// ══════════════════════════════════════════ COMPUTE AGGREGATES
+function buildLeaderboard() {
+  // One row per player per session file
+  const rows = [];
+  sessions.forEach(session => {
+    session.players.forEach(player => {
+      const playerQuestions = session.mode === 'solo'
+        ? session.questions
+        : session.questions.filter(q => q.player === player.name);
+
+      const totalQ   = playerQuestions.length;
+      const correct  = playerQuestions.filter(q => q.outcome === 'correct' || q.outcome === 'correct_after_mistakes').length;
+      const skipped  = playerQuestions.filter(q => q.outcome === 'skipped').length;
+      const mistakes = playerQuestions.reduce((s,q) => s + (q.mistakeCount || q.wrongAttempts?.length || 0), 0);
+      const accuracy = totalQ > 0 ? Math.round(correct / totalQ * 100) : 0;
+
+      rows.push({
+        name: player.name,
+        score: player.finalScore,
+        correct,
+        skipped,
+        totalQ,
+        mistakes,
+        accuracy,
+        hints: player.hintsUsed || 0,
+        bestStreak: player.bestStreak || 0,
+        timeSeconds: session.meta.totalTimeSeconds || 0,
+        timeFormatted: session.meta.totalTimeFormatted || '—',
+        exportedAt: session.meta.exportedAt,
+        mode: session.meta.mode,
+        mistakeSummary: session.mistakeSummary?.filter(m =>
+          session.mode === 'solo' || m.player === player.name
+        ) || [],
+        questions: playerQuestions,
+        _session: session
+      });
+    });
+  });
+
+  // Sort by score desc, then accuracy desc
+  rows.sort((a,b) => b.score - a.score || b.accuracy - a.accuracy);
+  return rows;
+}
+
+function groupStats(rows) {
+  if (!rows.length) return {};
+  const scores = rows.map(r => r.score);
+  const accuracies = rows.map(r => r.accuracy);
+  const totalMistakes = rows.reduce((s,r) => s + r.mistakes, 0);
+  const totalCorrect  = rows.reduce((s,r) => s + r.correct, 0);
+  const totalQ        = rows.reduce((s,r) => s + r.totalQ, 0);
+
+  return {
+    students: rows.length,
+    sessions: sessions.length,
+    avgScore: Math.round(scores.reduce((a,b)=>a+b,0) / scores.length),
+    topScore: Math.max(...scores),
+    avgAccuracy: Math.round(accuracies.reduce((a,b)=>a+b,0) / accuracies.length),
+    totalMistakes,
+    totalCorrect,
+    totalQ
+  };
+}
+
+function mostMissedWords(rows) {
+  const counts = {};
+  rows.forEach(r => {
+    (r.mistakeSummary || []).forEach(m => {
+      const key = m.word + '|' + m.wordClass;
+      if (!counts[key]) counts[key] = { word: m.word, wordClass: m.wordClass, count: 0 };
+      counts[key].count++;
+    });
+  });
+  return Object.values(counts).sort((a,b) => b.count - a.count).slice(0, 30);
+}
+
+// ══════════════════════════════════════════ RENDER
+function render() {
+  const rows = buildLeaderboard();
+
+  if (!rows.length) {
+    document.getElementById('empty-state').style.display = 'flex';
+    document.getElementById('main-content').style.display = 'none';
+    document.getElementById('btn-clear').style.display = 'none';
+    document.getElementById('file-count-badge').textContent = '';
+    return;
+  }
+
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('main-content').style.display = 'block';
+  document.getElementById('btn-clear').style.display = 'inline-block';
+  document.getElementById('file-count-badge').textContent = `${sessions.length} file${sessions.length !== 1 ? 's' : ''} loaded`;
+
+  renderStats(groupStats(rows));
+  renderPodium(rows);
+  renderLeaderboard(rows);
+  renderMissedWords(mostMissedWords(rows));
+}
+
+function renderStats(s) {
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card c-orange">
+      <div class="stat-label">Students</div>
+      <div class="stat-value">${s.students}</div>
+      <div class="stat-sub">${s.sessions} session${s.sessions!==1?'s':''}</div>
+    </div>
+    <div class="stat-card c-teal">
+      <div class="stat-label">Avg Score</div>
+      <div class="stat-value">${s.avgScore}</div>
+      <div class="stat-sub">Top: ${s.topScore} pts</div>
+    </div>
+    <div class="stat-card c-green">
+      <div class="stat-label">Avg Accuracy</div>
+      <div class="stat-value">${s.avgAccuracy}%</div>
+      <div class="stat-sub">${s.totalCorrect} correct of ${s.totalQ}</div>
+    </div>
+    <div class="stat-card c-pink">
+      <div class="stat-label">Total Mistakes</div>
+      <div class="stat-value">${s.totalMistakes}</div>
+      <div class="stat-sub">across all students</div>
+    </div>
+    <div class="stat-card c-gold">
+      <div class="stat-label">Words Attempted</div>
+      <div class="stat-value">${s.totalQ}</div>
+      <div class="stat-sub">total across group</div>
+    </div>
+  `;
+}
+
+function renderPodium(rows) {
+  const medals = ['🥇','🥈','🥉'];
+  const classes = ['p1','p2','p3'];
+  const order = rows.length >= 3 ? [rows[1], rows[0], rows[2]]
+              : rows.length === 2 ? [rows[1], rows[0]]
+              : [rows[0]];
+  const orderClasses = rows.length >= 3 ? ['p2','p1','p3']
+                     : rows.length === 2 ? ['p2','p1']
+                     : ['p1'];
+
+  const html = order.map((r, i) => {
+    const rankIdx = rows.indexOf(r);
+    const date = r.exportedAt ? new Date(r.exportedAt).toLocaleDateString() : '';
+    return `
+      <div class="podium-slot">
+        <div class="podium-block ${orderClasses[i]}">
+          <div class="podium-medal">${medals[rankIdx] || (rankIdx+1)}</div>
+          <div class="podium-name">${esc(r.name)}</div>
+          <div class="podium-score">${r.score} pts · ${r.accuracy}%</div>
+          <div class="podium-session">${date}</div>
+        </div>
+        <div class="podium-base ${orderClasses[i]}"></div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('podium-row').innerHTML = html;
+}
+
+function renderLeaderboard(rows) {
+  const rankColors = ['gold','silver','bronze'];
+  const tbody = document.getElementById('leaderboard-body');
+  tbody.innerHTML = rows.map((r, i) => {
+    const date = r.exportedAt ? new Date(r.exportedAt).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+    const rankClass = rankColors[i] || '';
+    const hasMistakes = (r.mistakeSummary?.length > 0);
+    return `
+      <tr onclick="openModal(${i})" data-idx="${i}">
+        <td class="rank-cell ${rankClass}">${i < 3 ? ['🥇','🥈','🥉'][i] : i+1}</td>
+        <td class="player-name-cell">${esc(r.name)}</td>
+        <td class="session-cell">${date}<br><span style="font-size:10px">${r.mode}</span></td>
+        <td class="score-cell right">${r.score}</td>
+        <td class="correct-cell right">${r.correct}<span style="color:var(--text-muted);font-weight:400"> / ${r.totalQ}</span></td>
+        <td>
+          <div class="accuracy-bar-wrap">
+            <div class="accuracy-bar-bg"><div class="accuracy-bar-fill" style="width:${r.accuracy}%"></div></div>
+            <div class="accuracy-label">${r.accuracy}%</div>
+          </div>
+        </td>
+        <td class="mistake-cell right">${r.mistakes > 0 ? r.mistakes : '<span style="color:var(--text-muted)">0</span>'}</td>
+        <td class="right"><span class="hint-pill">${r.hints}</span></td>
+        <td class="time-cell right">${r.timeFormatted}</td>
+      </tr>`;
+  }).join('');
+}
+
+function renderMissedWords(words) {
+  const title = document.getElementById('missed-title');
+  const grid  = document.getElementById('missed-grid');
+  if (!words.length) { title.style.display = 'none'; grid.innerHTML = ''; return; }
+  title.style.display = 'flex';
+  grid.innerHTML = words.map(w => `
+    <div class="missed-word-tag" title="${esc(w.wordClass)}">
+      <span class="mw-word">${esc(w.word)}</span>
+      <span style="font-size:11px;color:var(--text-muted)">(${esc(w.wordClass)})</span>
+      <span class="mw-count">${w.count}</span>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════════ MODAL
+let _rows = [];
+
+function openModal(idx) {
+  _rows = buildLeaderboard();
+  const r = _rows[idx];
+  if (!r) return;
+
+  document.getElementById('modal-player-name').textContent = r.name;
+
+  const date = r.exportedAt ? new Date(r.exportedAt).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+  document.getElementById('modal-meta').innerHTML = `
+    <span class="meta-chip score">Score: ${r.score} pts</span>
+    <span class="meta-chip correct">✓ ${r.correct} / ${r.totalQ} correct</span>
+    <span class="meta-chip mistakes">✗ ${r.mistakes} mistake${r.mistakes!==1?'s':''}</span>
+    <span class="meta-chip">${r.accuracy}% accuracy</span>
+    <span class="meta-chip">⏱ ${r.timeFormatted}</span>
+    ${date ? `<span class="meta-chip">${date}</span>` : ''}
+  `;
+
+  const body = document.getElementById('modal-body');
+  const mistakes = r.mistakeSummary || [];
+  const skipped  = r.questions.filter(q => q.outcome === 'skipped');
+
+  let html = '';
+
+  if (!mistakes.length && !skipped.length) {
+    html = `<div class="no-mistakes"><div class="nm-icon">🏆</div>Perfect session — no mistakes or skips!</div>`;
+  } else {
+    // Mistakes with wrong attempts
+    const withWrong = mistakes.filter(m => m.wrongAttempts?.length > 0);
+    if (withWrong.length) {
+      html += `<div class="modal-section-title">Words answered incorrectly (${withWrong.length})</div>`;
+      html += withWrong.map(m => mistakeCard(m, 'correct_after_mistakes')).join('');
+    }
+
+    // Skipped words
+    if (skipped.length) {
+      html += `<div class="modal-section-title">Skipped words (${skipped.length})</div>`;
+      html += skipped.map(q => {
+        const m = { word: q.word, wordClass: q.wordClass, definition: q.definition, sentence: q.sentence, wrongAttempts: q.wrongAttempts || [] };
+        return mistakeCard(m, 'skipped');
+      }).join('');
+    }
+  }
+
+  body.innerHTML = html;
+  document.getElementById('modal-backdrop').classList.add('open');
+}
+
+function mistakeCard(m, outcome) {
+  const outcomeLabel = outcome === 'skipped' ? 'skipped' : 'wrong attempts';
+  const outcomeClass = outcome === 'skipped' ? 'skipped' : 'mistakes';
+
+  // Build sentence with blank highlighted
+  const sentenceHtml = (m.sentence || '').replace(/___/g,
+    `<span style="display:inline-block;min-width:60px;border-bottom:2px solid var(--accent);margin:0 2px"></span>`
+  );
+
+  const wrongHtml = m.wrongAttempts?.length
+    ? `<div style="margin-top:8px;font-size:12px;color:var(--text-muted);font-family:'DM Mono',monospace;margin-bottom:4px">Wrong attempts:</div>
+       <div class="wrong-guesses">${m.wrongAttempts.map(w=>`<span class="wrong-guess-tag">${esc(w)}</span>`).join('')}</div>`
+    : '';
+
+  return `
+    <div class="mistake-card outcome-${outcome}">
+      <div class="mistake-top">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="mistake-word">${esc(m.word)}</span>
+          <span class="mistake-wc">${esc(m.wordClass)}</span>
+        </div>
+        <span class="outcome-tag ${outcomeClass}">${outcomeLabel}</span>
+      </div>
+      <div class="mistake-definition">${esc(m.definition)}</div>
+      <div class="mistake-sentence">${sentenceHtml}</div>
+      <div class="mistake-answer-reveal">✓ Answer: <strong>${esc(m.word)}</strong></div>
+      ${wrongHtml}
+    </div>`;
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-backdrop')) closeModalDirect();
+}
+
+function closeModalDirect() {
+  document.getElementById('modal-backdrop').classList.remove('open');
+}
+
+// Escape HTML
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Close modal on Escape
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModalDirect(); });
+</script>
+</body>
+</html>
